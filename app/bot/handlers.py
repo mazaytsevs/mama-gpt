@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Tuple
 from app.infra.logging import get_logger
 from app.infra.metrics import get_metrics
 from app.infra.settings import ParseMode, Settings, get_settings
-from app.llm.gigachat_client import GigaChatClient, GigaChatError, get_gigachat_client
+from app.llm.openai_client import OpenAIClient, OpenAIClientError, get_openai_client
 from app.llm.history import ConversationHistory, get_history
 from app.llm.prompt import MessagePayload, PromptManager, get_prompt_manager
 
@@ -46,7 +46,7 @@ class UpdateHandler:
         settings: Settings,
         prompt_manager: PromptManager,
         history: ConversationHistory,
-        llm: GigaChatClient,
+        llm: OpenAIClient,
         telegram_client: TelegramClient | None = None,
     ):
         self._settings = settings
@@ -198,12 +198,12 @@ class UpdateHandler:
         try:
             with self._metrics.latency_timer():
                 result = await self._llm.chat(messages, session_id=session_id)
-        except GigaChatError as exc:
+        except OpenAIClientError as exc:
             logger.error(
-                "gigachat_failed",
+                "openai_failed",
                 extra={"error": str(exc), "request_id": request_id},
             )
-            self._metrics.inc_error("gigachat")
+            self._metrics.inc_error("openai")
             await self._reply(
                 chat_id,
                 "Я сейчас не могу получить ответ. Давай попробуем ещё раз через пару минут.",
@@ -246,8 +246,8 @@ def get_update_handler(settings: Settings | None = None) -> UpdateHandler:
     settings = settings or get_settings()
     prompt_manager = get_prompt_manager()
     history = get_history(settings)
-    gigachat = get_gigachat_client(settings)
-    _handler = UpdateHandler(settings, prompt_manager, history, gigachat)
+    openai_client = get_openai_client(settings)
+    _handler = UpdateHandler(settings, prompt_manager, history, openai_client)
     return _handler
 
 

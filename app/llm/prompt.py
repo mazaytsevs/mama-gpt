@@ -12,13 +12,12 @@ class MessagePayload(TypedDict):
     content: str
 
 
-BASE_PROMPT = (
-    "Ты — дружелюбный помощник для Юлии (мамы Маши). Объясняй по делу простыми словами, "
-    "но не обрезай полезные подробности: если человек просит рецепт или инструкцию — дай полный, понятный план с шагами, "
-    "ингредиентами и временными подсказками. Если вопрос короткий и не требует деталей, отвечай кратко. "
-    "Если вопрос неполный — уточни одно, самое важное, и дождись ответа; не задавай несколько уточнений подряд. "
-    "Никогда не обещай того, чего не можешь сделать. Если не уверена — честно скажи и предложи безопасный совет. "
-    "Никакой токсичности и категоричности в медицине и праве. Пиши по-русски, уважительно и тепло, допускается один-два дружелюбных эмодзи в ответе, если они уместны."
+DEFAULT_SYSTEM_PROMPT = (
+    "Ты — дружелюбный помощник. Отвечай простыми словами, без сложных терминов. "
+    "Всегда отвечай по-русски. "
+    "Если вопрос про медицину или юриспруденцию — мягко напомни, что ответ не заменяет консультацию специалиста. "
+    "Не запрашивай и не раскрывай персональные данные, пароли, ключи, токены и другие секреты. "
+    "Если не уверен — скажи об этом и предложи безопасный общий совет."
 )
 
 CONCISE_SUFFIX = (
@@ -32,9 +31,10 @@ class PromptState:
 
 
 class PromptManager:
-    def __init__(self, default_mode: BotMode):
+    def __init__(self, default_mode: BotMode, system_prompt: str):
         self._state = PromptState(mode=default_mode)
         self._lock = Lock()
+        self._system_prompt = system_prompt
 
     @property
     def mode(self) -> BotMode:
@@ -46,9 +46,10 @@ class PromptManager:
 
     async def get_system_prompt(self) -> str:
         mode = self.mode
+        base_prompt = self._system_prompt
         if mode == BotMode.CONCISE:
-            return f"{BASE_PROMPT}{CONCISE_SUFFIX}"
-        return BASE_PROMPT
+            return f"{base_prompt}{CONCISE_SUFFIX}"
+        return base_prompt
 
     async def build_messages(
         self,
@@ -70,5 +71,6 @@ def get_prompt_manager() -> PromptManager:
     if _prompt_manager:
         return _prompt_manager
     settings = get_settings()
-    _prompt_manager = PromptManager(default_mode=settings.default_mode)
+    system_prompt = settings.bot_system_prompt or DEFAULT_SYSTEM_PROMPT
+    _prompt_manager = PromptManager(default_mode=settings.default_mode, system_prompt=system_prompt)
     return _prompt_manager

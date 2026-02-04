@@ -5,7 +5,7 @@ from enum import Enum
 from functools import lru_cache
 from typing import Optional, Set
 
-from pydantic import AnyHttpUrl, Field, HttpUrl, PrivateAttr, field_validator, model_validator
+from pydantic import AnyHttpUrl, Field, PrivateAttr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -60,15 +60,12 @@ class Settings(BaseSettings):
     history_turns: int = Field(6, alias="HISTORY_TURNS")
     redis_url: Optional[str] = Field(default=None, alias="REDIS_URL")
 
-    gigachat_base_url: HttpUrl = Field(..., alias="GIGACHAT_BASE_URL")
-    gigachat_auth_url: HttpUrl = Field(..., alias="GIGACHAT_AUTH_URL")
-    gigachat_client_id: str = Field(..., alias="GIGACHAT_CLIENT_ID")
-    gigachat_client_secret: str = Field(..., alias="GIGACHAT_CLIENT_SECRET")
-    gigachat_model: str = Field(..., alias="LLM_MODEL")
-    gigachat_chat_path: str = Field("/chat/completions", alias="GIGACHAT_CHAT_PATH")
-    gigachat_token_refresh_reserve: int = Field(60, alias="GIGACHAT_TOKEN_REFRESH_RESERVE")
-    gigachat_scope: str = Field("GIGACHAT_API_PERS", alias="GIGACHAT_SCOPE")
-    gigachat_verify_ssl: bool = Field(True, alias="GIGACHAT_VERIFY_SSL")
+    openai_api_key: str = Field(..., alias="OPENAI_API_KEY")
+    openai_model: str = Field(..., alias="OPENAI_MODEL")
+    openai_temperature: float = Field(0.7, alias="OPENAI_TEMPERATURE")
+    openai_max_output_tokens: int = Field(512, alias="OPENAI_MAX_OUTPUT_TOKENS")
+    openai_max_retries: int = Field(2, alias="OPENAI_MAX_RETRIES")
+    bot_system_prompt: Optional[str] = Field(None, alias="BOT_SYSTEM_PROMPT")
 
     request_timeout_sec: float = Field(60.0, alias="REQUEST_TIMEOUT_SEC")
     connect_timeout_sec: float = Field(3.0, alias="CONNECT_TIMEOUT_SEC")
@@ -103,6 +100,38 @@ class Settings(BaseSettings):
             raise ValueError("HISTORY_TURNS must be non-negative")
         if value > 20:
             raise ValueError("HISTORY_TURNS must be <= 20 to limit context size")
+        return value
+
+    @field_validator("openai_temperature")
+    @classmethod
+    def validate_temperature(cls, value: float) -> float:
+        if not 0.0 <= value <= 2.0:
+            raise ValueError("OPENAI_TEMPERATURE must be between 0 and 2")
+        return value
+
+    @field_validator("openai_max_output_tokens")
+    @classmethod
+    def validate_max_output_tokens(cls, value: int) -> int:
+        if value <= 0:
+            raise ValueError("OPENAI_MAX_OUTPUT_TOKENS must be positive")
+        if value > 4096:
+            raise ValueError("OPENAI_MAX_OUTPUT_TOKENS must be <= 4096 to limit output size")
+        return value
+
+    @field_validator("openai_api_key", "openai_model")
+    @classmethod
+    def validate_openai_required(cls, value: str) -> str:
+        if not str(value).strip():
+            raise ValueError("OPENAI_API_KEY and OPENAI_MODEL must be set")
+        return value
+
+    @field_validator("openai_max_retries")
+    @classmethod
+    def validate_openai_max_retries(cls, value: int) -> int:
+        if value < 0:
+            raise ValueError("OPENAI_MAX_RETRIES must be >= 0")
+        if value > 10:
+            raise ValueError("OPENAI_MAX_RETRIES must be <= 10")
         return value
 
     @field_validator("default_mode", mode="before")

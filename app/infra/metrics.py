@@ -88,13 +88,13 @@ class Metrics:
             buckets=(50, 100, 200, 400, 800, 1500, 3000, 5000, 10000),
         )
         self._handles.tokens_in_total = Counter(
-            "gigachat_tokens_in_total",
-            "Total number of tokens sent to GigaChat",
+            "openai_tokens_in_total",
+            "Total number of tokens sent to OpenAI",
             registry=self._registry,
         )
         self._handles.tokens_out_total = Counter(
-            "gigachat_tokens_out_total",
-            "Total number of tokens received from GigaChat",
+            "openai_tokens_out_total",
+            "Total number of tokens received from OpenAI",
             registry=self._registry,
         )
 
